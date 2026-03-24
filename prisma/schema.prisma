@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Channel {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  commissionRate Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  salesRecords  SalesRecord[]
+  adSpends      AdSpend[]
+  uploadBatches UploadBatch[]
+}
+
+model Sku {
+  id          String    @id @default(cuid())
+  serialNo    Int       @unique
+  productName String
+  optionName  String?
+  baseDate    DateTime?
+  costPrice   Float     @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  salesRecords    SalesRecord[]
+  matchingLearned MatchingLearned[]
+}
+
+model UploadBatch {
+  id           String   @id @default(cuid())
+  fileName     String
+  channelId    String
+  channel      Channel  @relation(fields: [channelId], references: [id])
+  status       String   @default("PARSING")
+  totalRows    Int      @default(0)
+  parsedRows   Int      @default(0)
+  errorRows    Int      @default(0)
+  errorDetails String?
+  uploadedAt   DateTime @default(now())
+
+  salesRecords SalesRecord[]
+}
+
+model SalesRecord {
+  id               String      @id @default(cuid())
+  batchId          String
+  batch            UploadBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  channelId        String
+  channel          Channel     @relation(fields: [channelId], references: [id])
+
+  orderNumber      String?
+  orderDate        DateTime?
+  rawProductName   String
+  rawOptionName    String?
+  sellingPrice     Float       @default(0)
+  quantity         Int         @default(1)
+  paymentAmount    Float       @default(0)
+  shippingFee      Float       @default(0)
+  commission       Float       @default(0)
+  settlementAmount Float       @default(0)
+
+  skuId            String?
+  sku              Sku?        @relation(fields: [skuId], references: [id])
+  matchStatus      String      @default("UNMATCHED")
+  matchConfidence  Float?
+
+  costPrice        Float?
+  logisticsCost    Float?
+  platformFee      Float?
+  adCostAlloc      Float?
+  netProfit        Float?
+
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@index([channelId])
+  @@index([skuId])
+  @@index([orderDate])
+  @@index([matchStatus])
+  @@index([batchId])
+}
+
+model MatchingLearned {
+  id                 String   @id @default(cuid())
+  channelProductName String
+  channelOptionName  String?
+  channelCode        String
+  skuId              String
+  sku                Sku      @relation(fields: [skuId], references: [id])
+  confirmedAt        DateTime @default(now())
+
+  @@unique([channelProductName, channelOptionName, channelCode])
+  @@index([channelProductName])
+}
+
+model AdSpend {
+  id          String   @id @default(cuid())
+  channelId   String
+  channel     Channel  @relation(fields: [channelId], references: [id])
+  periodType  String
+  periodStart DateTime
+  periodEnd   DateTime
+  amount      Float
+  memo        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([channelId, periodType, periodStart])
+  @@index([periodStart, periodEnd])
+}
